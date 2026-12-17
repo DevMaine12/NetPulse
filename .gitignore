@@ -1,0 +1,23 @@
+# Rust build output
+/target/
+
+# CMake build output (native library and native tests)
+/build/
+
+# Logs created by local runs
+*.log
+
+# Local configuration and secrets
+.env
+.env.*
+netpulse-config.toml
+
+# Editor and operating system files
+.idea/
+.vscode/
+*.swp
+.DS_Store
+Thumbs.db
+
+# Tool state
+/.freebuff/

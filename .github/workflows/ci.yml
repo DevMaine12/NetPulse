@@ -1,0 +1,68 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  test:
+    name: Build and test (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Rust
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+
+      - name: Install Ninja
+        run: |
+          if [ "$RUNNER_OS" = "Windows" ]; then
+            choco install ninja --no-progress -y
+          else
+            sudo apt-get update && sudo apt-get install -y ninja-build
+          fi
+        shell: bash
+
+      - name: Prepare the MSVC environment
+        if: runner.os == 'Windows'
+        uses: ilammy/msvc-dev-cmd@v1
+
+      - name: Compiler for the native library
+        run: echo "CXX=g++" >> "$GITHUB_ENV"
+        if: runner.os == 'Linux'
+        shell: bash
+
+      - name: Compiler for the native library (Windows)
+        run: echo "CXX=cl" >> "$GITHUB_ENV"
+        if: runner.os == 'Windows'
+        shell: bash
+
+      - name: Check formatting
+        run: cargo fmt --all --check
+
+      - name: Lint
+        run: cargo clippy --locked --workspace --all-targets -- -D warnings
+
+      - name: Test
+        run: cargo test --locked --workspace
+
+      - name: Build release binary
+        run: cargo build --locked --release
+
+      - name: Native library tests (Linux)
+        if: runner.os == 'Linux'
+        run: |
+          cmake -S . -B build/native -G Ninja -DCMAKE_BUILD_TYPE=Release -DNETPULSE_BUILD_NATIVE_TESTS=ON
+          cmake --build build/native
+          ctest --test-dir build/native --output-on-failure

@@ -1,0 +1,14 @@
+[package]
+name = "netpulse-native"
+description = "Safe Rust wrapper around the NetPulse C++20 system inspection library"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+
+[dependencies]
+thiserror.workspace = true
+
+# The build script compiles native/cpp with CMake and links the static library.
+# Keeping the raw C ABI in this crate means no other crate needs `unsafe` FFI.

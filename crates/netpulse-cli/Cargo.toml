@@ -1,0 +1,24 @@
+[package]
+name = "netpulse-cli"
+description = "NetPulse command line application and terminal interface"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+
+[[bin]]
+name = "netpulse"
+path = "src/main.rs"
+
+[dependencies]
+netpulse-core.workspace = true
+netpulse-native.workspace = true
+clap.workspace = true
+crossterm.workspace = true
+ratatui.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+tracing.workspace = true
+tracing-subscriber.workspace = true
