@@ -100,7 +100,8 @@ run.
 The consolidated report: the configuration path and its source, system,
 interfaces, routes, resolvers, diagnostics and notes. Without `-o` it goes to
 standard output. With `-o`, the file is written and a note goes to standard
-error.
+error. The exit code follows the overall diagnostics result: 0 when no check
+failed, 1 when a check failed, 3 when no check could run.
 
 ### `netpulse config [--path] [--init [--force]]`
 

@@ -5,7 +5,7 @@ use std::net::IpAddr;
 use serde_json::json;
 
 use netpulse_core::Result;
-use netpulse_core::dns::{DnsOutcome, QueryType, Resolver};
+use netpulse_core::dns::{DnsOutcome, QueryType, Resolver, validate_name};
 use netpulse_core::error::CoreError;
 use netpulse_core::report::millis;
 
@@ -28,6 +28,9 @@ pub fn run(
         ));
     }
     let timeout = context.dns_timeout();
+    // Validate the input first: a bad name or address is a usage error even
+    // on a host where no resolver is configured.
+    let reverse_address = parse_query_input(name, reverse)?;
     let resolver = build_resolver(servers, port, timeout)?;
 
     let query_types: Vec<QueryType> = if reverse {
@@ -42,15 +45,9 @@ pub fn run(
 
     let mut outcomes: Vec<DnsOutcome> = Vec::new();
     for query_type in query_types {
-        let outcome = if reverse {
-            let address: IpAddr = name.parse().map_err(|_| {
-                CoreError::Other(format!(
-                    "`{name}` is not an IP address; --reverse needs an address"
-                ))
-            })?;
-            resolver.query_reverse(address)?
-        } else {
-            resolver.query(name, query_type)?
+        let outcome = match reverse_address {
+            Some(address) => resolver.query_reverse(address)?,
+            None => resolver.query(name, query_type)?,
         };
         outcomes.push(outcome);
     }
@@ -217,6 +214,26 @@ fn print_row(label: &str, value: &str) {
     println!("{:14}{value}", format!("{label} "));
 }
 
+/// Checks the user input before any resolver is selected.
+///
+/// For a reverse lookup the input must be an IP address; for a normal lookup it
+/// must be a valid DNS name. Returns the address for a reverse lookup.
+fn parse_query_input(name: &str, reverse: bool) -> Result<Option<IpAddr>> {
+    if reverse {
+        let address = name.parse::<IpAddr>().map_err(|_| {
+            CoreError::Other(format!(
+                "`{name}` is not an IP address; --reverse needs an address"
+            ))
+        })?;
+        return Ok(Some(address));
+    }
+    validate_name(name).map_err(|reason| CoreError::DnsName {
+        name: name.to_string(),
+        reason,
+    })?;
+    Ok(None)
+}
+
 fn build_resolver(servers: &[IpAddr], port: u16, timeout: std::time::Duration) -> Result<Resolver> {
     if !servers.is_empty() {
         return Ok(Resolver::with_port(servers.to_vec(), port, timeout, 1));
@@ -251,6 +268,23 @@ mod tests {
         .unwrap();
         assert_eq!(resolver.port(), 5353);
         assert_eq!(resolver.servers().len(), 1);
+    }
+
+    #[test]
+    fn input_is_validated_before_a_resolver_is_needed() {
+        assert!(matches!(
+            parse_query_input("not a valid name", false),
+            Err(CoreError::DnsName { .. })
+        ));
+        assert!(matches!(
+            parse_query_input("not-an-address", true),
+            Err(CoreError::Other(_))
+        ));
+        assert_eq!(
+            parse_query_input("192.0.2.7", true).unwrap(),
+            Some("192.0.2.7".parse::<IpAddr>().unwrap())
+        );
+        assert_eq!(parse_query_input("example.com", false).unwrap(), None);
     }
 
     #[test]

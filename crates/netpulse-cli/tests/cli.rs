@@ -285,7 +285,14 @@ fn report_without_remote_checks_is_valid_json() {
         ])
         .output()
         .expect("the netpulse binary starts");
-    assert!(success(&output), "{}", failure_message(&output));
+    // Without remote checks the exit code is the overall diagnostics result:
+    // 0 when every local check passed, 1 when one failed (for example, when the
+    // host has no configured DNS server), or 3 when no check could run.
+    assert!(
+        matches!(output.status.code(), Some(0) | Some(1) | Some(3)),
+        "{}",
+        failure_message(&output)
+    );
 
     let text = std::fs::read_to_string(&path).expect("the report file exists");
     let document: Value = serde_json::from_str(&text).expect("the report file is JSON");
