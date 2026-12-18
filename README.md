@@ -179,20 +179,21 @@ ctest --test-dir build/native --output-on-failure
 
 ```bash
 cargo fmt --all --check
-cargo clippy --workspace --all-targets -- -D warnings
-cargo test --workspace
+cargo clippy --locked --workspace --all-targets -- -D warnings
+cargo test --locked --workspace
 ```
 
-The same checks and a release build run in GitHub Actions on Windows and Linux
-(see [.github/workflows/ci.yml](.github/workflows/ci.yml)).
+The same checks and a release build run in GitHub Actions on Windows and Linux,
+plus the native library tests on Linux (see
+[.github/workflows/ci.yml](.github/workflows/ci.yml)).
 
 ## Platform status
 
 | Platform | Status |
 | --- | --- |
-| Windows 11, x86_64, GNU toolchain with LLVM-MinGW | Built and tested: 127 Rust tests, 146 native checks, release build. `status`, `interfaces`, `dns`, `ping` (IPv4 and IPv6), `tcp-check`, `route` (IPv4 and IPv6), `scan`, `diagnostics`, `report` and `config` were smoke-tested by hand, including JSON output. The TUI was not run interactively; only its refusal to start without a terminal was checked, so its screens are unverified. |
-| Windows, x86_64, MSVC toolchain | Configured in CI, not verified on the machine that prepared this release. |
-| Linux, x86_64 (Debian 13, WSL2) | The native layer compiled with g++ 14 and passed its 60 native checks. All Rust targets type-check and pass clippy for `x86_64-unknown-linux-gnu`. The Linux binary was not linked or run there. |
+| Windows 11, x86_64, GNU toolchain with LLVM-MinGW | Built and tested: 128 Rust tests, 146 native checks, release build. `status`, `interfaces`, `dns`, `ping` (IPv4 and IPv6), `tcp-check`, `route` (IPv4 and IPv6), `scan`, `diagnostics`, `report` and `config` were smoke-tested by hand, including JSON output. The TUI was not run interactively; only its refusal to start without a terminal was checked, so its screens are unverified. |
+| Windows, x86_64, MSVC toolchain | Built and tested in CI: formatting, clippy, the 128 Rust tests and the release build pass with `CXX=cl`. Not smoke-tested by hand. |
+| Linux, x86_64 (GitHub Actions `ubuntu-latest`; WSL2 Debian 13) | Built and tested in CI: formatting, clippy, 129 Rust tests, release build and native library tests pass. The native layer also passed its 60 native checks with g++ 14 under WSL2 Debian 13. Not smoke-tested by hand. The CI runner refused ICMP sockets, so the Linux ICMP socket path is covered only by unit tests. |
 | macOS | Not supported; reported as unavailable, not guessed. |
 
 Measured facts about the native layer:

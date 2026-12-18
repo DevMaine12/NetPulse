@@ -285,19 +285,30 @@ fn report_without_remote_checks_is_valid_json() {
         ])
         .output()
         .expect("the netpulse binary starts");
-    // Without remote checks the exit code is the overall diagnostics result:
-    // 0 when every local check passed, 1 when one failed (for example, when the
-    // host has no configured DNS server), or 3 when no check could run.
-    assert!(
-        matches!(output.status.code(), Some(0) | Some(1) | Some(3)),
-        "{}",
-        failure_message(&output)
-    );
-
-    let text = std::fs::read_to_string(&path).expect("the report file exists");
+    // The report is written even when a local check fails (for example, on a
+    // host with no configured DNS server). The exit code must match the overall
+    // diagnostics result inside the report.
+    let text = std::fs::read_to_string(&path).unwrap_or_else(|error| {
+        panic!(
+            "the report file exists: {error}\n{}",
+            failure_message(&output)
+        )
+    });
     let document: Value = serde_json::from_str(&text).expect("the report file is JSON");
     assert_envelope(&document, "report");
     assert!(document["data"]["diagnostics"]["checks"].is_array());
     assert!(document["data"]["notes"].is_array());
+    let expected = match document["data"]["diagnostics"]["overall"].as_str() {
+        Some("pass") | Some("warning") => Some(0),
+        Some("failed") => Some(1),
+        Some("not-available") => Some(3),
+        other => panic!("unexpected overall diagnostics status: {other:?}"),
+    };
+    assert_eq!(
+        output.status.code(),
+        expected,
+        "{}",
+        failure_message(&output)
+    );
     std::fs::remove_file(&path).expect("the temporary report can be removed");
 }

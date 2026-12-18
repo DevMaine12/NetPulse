@@ -160,23 +160,35 @@ stealth technique, spoofing or port sweep exists in the code.
   refusal to start without a terminal was checked.
 
 Checks run while this version was prepared: `cargo fmt --all --check`,
-`cargo clippy --workspace --all-targets -- -D warnings` (for Windows and, as a
-cross-target check, for `x86_64-unknown-linux-gnu`), `cargo test --workspace`
-(127 tests on Windows), the native tests and a release build, all on Windows 11
-with the GNU toolchain. The C++ native layer was also compiled with g++ 14 and
-its native checks run under WSL2 Debian 13.
+`cargo clippy --locked --workspace --all-targets -- -D warnings` (for Windows
+and, as a cross-target check, for `x86_64-unknown-linux-gnu`),
+`cargo test --locked --workspace` (128 tests on Windows), the native tests and a
+release build, all on Windows 11 with the GNU toolchain. The C++ native layer
+was also compiled with g++ 14 and its native checks run under WSL2 Debian 13.
+
+The GitHub Actions workflow (`.github/workflows/ci.yml`) runs the same
+formatting, lint, test and release-build steps on `windows-latest` (MSVC,
+`CXX=cl`) and `ubuntu-latest` (g++), plus the native library tests with CTest
+on Linux. That run passes: 128 Rust tests on Windows and 129 on Linux (the
+Linux build adds one Unix-only ICMP unit test), as well as the release build
+and native checks. The CI runner refuses ICMP sockets, so the loopback ICMP
+tests there accept a `Permission` result and the Linux ICMP socket path is not
+exercised end to end. The Linux and MSVC binaries were not smoke-tested by
+hand.
 
 ## 6. Platform notes
 
 The implementation has Windows and Linux branches. Windows 11 was built, tested
-and measured while this version was prepared. For Linux, the C++ native layer
-(`getifaddrs`, `/proc` route and resolver readers) compiled with g++ 14 and
-passed its native checks under WSL2 Debian 13, and the Rust code type-checks and
-passes clippy for `x86_64-unknown-linux-gnu`. The Linux binary itself (link and
-run, including the unprivileged ICMP datagram socket and raw-socket fallback)
-was not produced in that environment, so treat Linux runtime behaviour as
-unverified. macOS has no native branch: it is reported as unsupported rather
-than guessed.
+and measured while this version was prepared, with the GNU toolchain (128 Rust
+tests, 146 native checks, release build) and in CI with MSVC. On Linux, CI
+builds and tests the binary (`ubuntu-latest`: 129 Rust tests, release build,
+native library tests with CTest), and the C++ native layer (`getifaddrs`,
+`/proc` route and resolver readers) compiled with g++ 14 and passed its 60
+native checks under WSL2 Debian 13. Linux was not smoke-tested by hand. The CI
+runner refuses ICMP sockets, so the unprivileged datagram socket and
+raw-socket fallback are covered only by unit tests, not by a live echo
+exchange, and the interactive TUI has not been run on either platform. macOS
+has no native branch: it is reported as unsupported rather than guessed.
 
 Windows specifics:
 

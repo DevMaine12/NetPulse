@@ -30,24 +30,23 @@ pub fn run(
     let timeout = context.dns_timeout();
     // Validate the input first: a bad name or address is a usage error even
     // on a host where no resolver is configured.
-    let reverse_address = parse_query_input(name, reverse)?;
+    let input = parse_query_input(name, reverse)?;
     let resolver = build_resolver(servers, port, timeout)?;
 
-    let query_types: Vec<QueryType> = if reverse {
-        vec![QueryType::Ptr]
-    } else {
-        match record {
+    let query_types: Vec<QueryType> = match &input {
+        QueryInput::Reverse(_) => vec![QueryType::Ptr],
+        QueryInput::Name(_) => match record {
             DnsTypeArg::A => vec![QueryType::A],
             DnsTypeArg::Aaaa => vec![QueryType::Aaaa],
             DnsTypeArg::Both => vec![QueryType::A, QueryType::Aaaa],
-        }
+        },
     };
 
     let mut outcomes: Vec<DnsOutcome> = Vec::new();
     for query_type in query_types {
-        let outcome = match reverse_address {
-            Some(address) => resolver.query_reverse(address)?,
-            None => resolver.query(name, query_type)?,
+        let outcome = match &input {
+            QueryInput::Reverse(address) => resolver.query_reverse(*address)?,
+            QueryInput::Name(canonical) => resolver.query(canonical, query_type)?,
         };
         outcomes.push(outcome);
     }
@@ -214,24 +213,32 @@ fn print_row(label: &str, value: &str) {
     println!("{:14}{value}", format!("{label} "));
 }
 
+/// Validated query input.
+enum QueryInput {
+    /// A DNS name in canonical form.
+    Name(String),
+    /// An address for a reverse lookup.
+    Reverse(IpAddr),
+}
+
 /// Checks the user input before any resolver is selected.
 ///
 /// For a reverse lookup the input must be an IP address; for a normal lookup it
-/// must be a valid DNS name. Returns the address for a reverse lookup.
-fn parse_query_input(name: &str, reverse: bool) -> Result<Option<IpAddr>> {
+/// must be a valid DNS name, returned in canonical form.
+fn parse_query_input(name: &str, reverse: bool) -> Result<QueryInput> {
     if reverse {
         let address = name.parse::<IpAddr>().map_err(|_| {
             CoreError::Other(format!(
                 "`{name}` is not an IP address; --reverse needs an address"
             ))
         })?;
-        return Ok(Some(address));
+        return Ok(QueryInput::Reverse(address));
     }
-    validate_name(name).map_err(|reason| CoreError::DnsName {
+    let canonical = validate_name(name).map_err(|reason| CoreError::DnsName {
         name: name.to_string(),
         reason,
     })?;
-    Ok(None)
+    Ok(QueryInput::Name(canonical))
 }
 
 fn build_resolver(servers: &[IpAddr], port: u16, timeout: std::time::Duration) -> Result<Resolver> {
@@ -271,7 +278,7 @@ mod tests {
     }
 
     #[test]
-    fn input_is_validated_before_a_resolver_is_needed() {
+    fn query_input_is_validated_and_normalised() {
         assert!(matches!(
             parse_query_input("not a valid name", false),
             Err(CoreError::DnsName { .. })
@@ -280,11 +287,16 @@ mod tests {
             parse_query_input("not-an-address", true),
             Err(CoreError::Other(_))
         ));
-        assert_eq!(
-            parse_query_input("192.0.2.7", true).unwrap(),
-            Some("192.0.2.7".parse::<IpAddr>().unwrap())
-        );
-        assert_eq!(parse_query_input("example.com", false).unwrap(), None);
+        match parse_query_input("192.0.2.7", true).unwrap() {
+            QueryInput::Reverse(address) => {
+                assert_eq!(address, "192.0.2.7".parse::<IpAddr>().unwrap())
+            }
+            QueryInput::Name(_) => panic!("a reverse lookup must return an address"),
+        }
+        match parse_query_input("Example.COM", false).unwrap() {
+            QueryInput::Name(canonical) => assert_eq!(canonical, "example.com"),
+            QueryInput::Reverse(_) => panic!("a normal lookup must return a name"),
+        }
     }
 
     #[test]
