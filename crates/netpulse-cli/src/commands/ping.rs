@@ -117,7 +117,7 @@ pub fn run(
                     .responder
                     .map(|address| address.to_string())
                     .unwrap_or_else(|| "—".to_string()),
-                format!("{detail}"),
+                detail,
             ]
         })
         .collect();

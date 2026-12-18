@@ -414,7 +414,6 @@ dependencies = [
  "socket2",
  "thiserror",
  "toml",
- "tracing",
 ]
 
 [[package]]

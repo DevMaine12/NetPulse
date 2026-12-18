@@ -18,7 +18,6 @@ edition = "2024"
 rust-version = "1.85"
 license = "MIT"
 authors = ["Gh0$t_bytez"]
-description = "Network diagnostics and engineering CLI written in Rust and C++20"
 
 [workspace.dependencies]
 netpulse-native = { path = "crates/netpulse-native" }
